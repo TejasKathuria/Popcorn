@@ -1,0 +1,154 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-image:
+      radial-gradient(at 12% 8%, rgba(158, 27, 50, 0.08) 0px, transparent 48%),
+      radial-gradient(at 88% 14%, rgba(224, 145, 0, 0.11) 0px, transparent 45%),
+      radial-gradient(at 75% 85%, rgba(158, 27, 50, 0.06) 0px, transparent 50%);
+    background-attachment: fixed;
+  }
+
+  .dark body {
+    background-image:
+      radial-gradient(at 12% 8%, rgba(158, 27, 50, 0.16) 0px, transparent 48%),
+      radial-gradient(at 88% 14%, rgba(255, 202, 92, 0.09) 0px, transparent 45%),
+      radial-gradient(at 75% 85%, rgba(158, 27, 50, 0.10) 0px, transparent 50%);
+  }
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+.icon-filled {
+  font-variation-settings: 'FILL' 1;
+}
+
+@keyframes surfaceEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-surface-enter {
+  animation: surfaceEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes moteRise {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.7);
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-64px) scale(1.15);
+  }
+}
+
+@keyframes crestFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-mote-rise {
+  animation: moteRise 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-crest-float {
+  animation: crestFloat 550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes discSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-disc-spin {
+  animation: discSpin 9s linear infinite;
+}
+
+.dvd-perspective {
+  perspective: 1400px;
+}
+
+.dvd-preserve-3d {
+  transform-style: preserve-3d;
+}
+
+@keyframes dvdFloatIn {
+  0% {
+    opacity: 0;
+    transform: translateY(90px) scale(0.58) rotateX(14deg) rotateY(-22deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotateX(4deg) rotateY(0deg);
+  }
+}
+
+@keyframes dvdLeftPageOpen {
+  0% {
+    transform: rotateY(155deg);
+    opacity: 0.25;
+  }
+  100% {
+    transform: rotateY(18deg);
+    opacity: 1;
+  }
+}
+
+@keyframes dvdRightTraySettle {
+  0% {
+    transform: rotateY(-38deg);
+  }
+  100% {
+    transform: rotateY(-18deg);
+  }
+}
+
+.animate-dvd-float {
+  animation: dvdFloatIn 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (min-width: 768px) {
+  .animate-dvd-left-open {
+    transform-origin: right center;
+    transform-style: preserve-3d;
+    animation: dvdLeftPageOpen 850ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  }
+
+  .animate-dvd-right-open {
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    animation: dvdRightTraySettle 850ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  }
+}
