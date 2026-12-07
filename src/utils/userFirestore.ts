@@ -34,6 +34,7 @@ export async function saveUserDoc(
 function toFriendProfile(id: string, data: Record<string, unknown>): FriendProfile {
   return {
     uid: id,
+    username: typeof data.username === 'string' ? data.username : undefined,
     displayName: String(data.displayName || 'Popcorn Member'),
     email: String(data.email || ''),
     photoURL: (data.photoURL as string | null) || null,
@@ -60,11 +61,34 @@ export async function fetchFriendsProfiles(
   return profiles.filter((p): p is FriendProfile => Boolean(p));
 }
 
+export async function isUsernameAvailable(
+  username: string,
+  currentUid: string
+): Promise<boolean> {
+  const clean = username.trim().toLowerCase().replace(/^@/, '');
+  if (clean.length < 3) return false;
+  try {
+    const snap = await getDocs(query(collection(db, 'users'), limit(100)));
+    let taken = false;
+    snap.forEach((docSnap) => {
+      if (docSnap.id === currentUid) return;
+      const data = docSnap.data() as Record<string, unknown>;
+      const existing = String(data.username || '').toLowerCase();
+      if (existing && existing === clean) {
+        taken = true;
+      }
+    });
+    return !taken;
+  } catch {
+    return true;
+  }
+}
+
 export async function searchPopcornUsers(
   searchText: string,
   currentUid: string
 ): Promise<FriendProfile[]> {
-  const q = searchText.trim().toLowerCase();
+  const q = searchText.trim().toLowerCase().replace(/^@/, '');
   if (!q) return [];
   try {
     const snap = await getDocs(query(collection(db, 'users'), limit(50)));
@@ -72,10 +96,16 @@ export async function searchPopcornUsers(
     snap.forEach((docSnap) => {
       if (docSnap.id === currentUid) return;
       const data = docSnap.data() as Record<string, unknown>;
+      const uname = String(data.username || '').toLowerCase();
       const name = String(data.displayName || '').toLowerCase();
       const email = String(data.email || '').toLowerCase();
       const uid = docSnap.id.toLowerCase();
-      if (name.includes(q) || email.includes(q) || uid === q) {
+      if (
+        uname.includes(q) ||
+        name.includes(q) ||
+        email.includes(q) ||
+        uid === q
+      ) {
         matches.push(toFriendProfile(docSnap.id, data));
       }
     });

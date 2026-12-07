@@ -9,6 +9,7 @@ import { PosterImage } from '../components/PosterImage';
 export const FriendsView: React.FC = () => {
   const { user } = useAuth();
   const {
+    username,
     friends,
     friendsLoading,
     friendUids,
@@ -53,7 +54,7 @@ export const FriendsView: React.FC = () => {
   };
 
   const copyMyIdentifier = () => {
-    const val = user?.email || user?.uid || '';
+    const val = username ? `@${username}` : user?.email || user?.uid || '';
     if (!val) return;
     navigator.clipboard?.writeText(val);
     setCopiedId(true);
@@ -133,11 +134,9 @@ export const FriendsView: React.FC = () => {
                 <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
                   {liveFriend.displayName}
                 </h1>
-                {liveFriend.email && (
-                  <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {liveFriend.email}
-                  </span>
-                )}
+                <span className="font-mono text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {liveFriend.username ? `@${liveFriend.username}` : liveFriend.email}
+                </span>
               </div>
             </div>
 
@@ -378,7 +377,9 @@ export const FriendsView: React.FC = () => {
             {copiedId ? 'check' : 'content_copy'}
           </span>
           <span>
-            {copiedId ? 'Copied your email!' : `Share: ${user?.email || 'My ID'}`}
+            {copiedId
+              ? 'Copied!'
+              : `Share: ${username ? `@${username}` : user?.email || 'My ID'}`}
           </span>
         </button>
       </header>
@@ -403,8 +404,8 @@ export const FriendsView: React.FC = () => {
               setQuery(e.target.value);
               if (!e.target.value.trim()) setSearchResults(null);
             }}
-            aria-label="Find a friend by name or email"
-            placeholder="Find a friend by name or email..."
+            aria-label="Find a friend by username, name, or email"
+            placeholder="Find a friend by @username, name, or email..."
             className="flex-1 bg-transparent border-0 outline-none focus:ring-0 text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant py-gutter-xs"
           />
           <button
@@ -457,7 +458,8 @@ export const FriendsView: React.FC = () => {
                             {person.displayName}
                           </span>
                           <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                            {person.score.toLocaleString()} pts · {person.email}
+                            {person.score.toLocaleString()} pts ·{' '}
+                            {person.username ? `@${person.username}` : person.email}
                           </span>
                         </div>
                       </div>

@@ -74,6 +74,7 @@ export type AppView = 'home' | 'library' | 'friends' | 'agent';
 
 export interface FriendProfile {
   uid: string;
+  username?: string;
   displayName: string;
   email: string;
   photoURL?: string | null;

@@ -21,6 +21,7 @@ import {
 } from '../utils/userFirestore';
 
 interface PersistedState {
+  username: string;
   score: number;
   streakWeeks: number;
   linkedServices: StreamingService[];
@@ -38,6 +39,7 @@ interface PersistedState {
 const STORAGE_KEY = 'popcorn_tracker_state_v1';
 
 const FRESH_USER_STATE: PersistedState = {
+  username: '',
   score: 0,
   streakWeeks: 0,
   linkedServices: [],
@@ -78,7 +80,11 @@ interface PopcornContextValue extends PersistedState {
   rateWatched: (mediaId: string, rating: number) => void;
   toggleService: (service: StreamingService) => void;
   toggleGenre: (genre: string) => void;
-  completeServiceOnboarding: (services: StreamingService[], genres: string[]) => void;
+  completeServiceOnboarding: (
+    services: StreamingService[],
+    genres: string[],
+    username: string
+  ) => void;
   toggleDarkMode: () => void;
   resetDemoData: () => void;
   friends: FriendProfile[];
@@ -157,6 +163,8 @@ export const PopcornProvider: React.FC<{
       if (cloudData) {
         setState((prev) => ({
           ...prev,
+          username:
+            typeof cloudData.username === 'string' ? cloudData.username : prev.username,
           score: typeof cloudData.score === 'number' ? cloudData.score : prev.score,
           streakWeeks:
             typeof cloudData.streakWeeks === 'number'
@@ -212,6 +220,7 @@ export const PopcornProvider: React.FC<{
       user.displayName || user.email?.split('@')[0] || 'Popcorn Member';
     saveUserDoc(userId, {
       uid: userId,
+      username: state.username,
       displayName,
       email: user.email || '',
       photoURL: user.photoURL || null,
@@ -469,17 +478,21 @@ export const PopcornProvider: React.FC<{
     });
   };
 
-  const completeServiceOnboarding = (services: StreamingService[], genres: string[]) => {
+  const completeServiceOnboarding = (
+    services: StreamingService[],
+    genres: string[],
+    username: string
+  ) => {
+    const cleanUsername = username.trim().toLowerCase().replace(/^@/, '');
     setState((prev) => ({
       ...prev,
+      username: cleanUsername,
       linkedServices: services,
       favoriteGenres: genres,
       needsServiceOnboarding: false,
     }));
     onOnboardingComplete?.();
-    showToast(
-      `Saved ${services.length} ${services.length === 1 ? 'service' : 'services'} & ${genres.length} ${genres.length === 1 ? 'genre' : 'genres'}`
-    );
+    showToast(`Welcome @${cleanUsername}!`);
   };
 
   const toggleDarkMode = () => {

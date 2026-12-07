@@ -13,6 +13,7 @@ export const Sidebar: React.FC = () => {
     watchlistIds,
     watchedMap,
     linkedServices,
+    username,
     friends,
     darkMode,
     toggleDarkMode,
@@ -232,7 +233,7 @@ export const Sidebar: React.FC = () => {
               )}
               <div className="flex flex-col min-w-0">
                 <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface truncate">
-                  {displayName}
+                  {username ? `@${username}` : displayName}
                 </span>
                 <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
                   {linkedServices.length} services linked
