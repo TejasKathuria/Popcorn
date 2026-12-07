@@ -4,7 +4,7 @@ import { PosterImage } from '../components/PosterImage';
 import { MediaItem, StreamingService } from '../types';
 
 type LibraryTab = 'watchlist' | 'watched';
-type FilterChip = 'all' | 'series' | 'movie' | 'Apple TV+' | 'Max' | 'Prime Video' | 'Netflix';
+type FilterChip = 'all' | 'series' | 'movie' | StreamingService;
 
 const SERVICE_SPINE_COLORS: Record<StreamingService, { bg: string; accent: string; text: string }> = {
   Netflix: { bg: '#181415', accent: '#E50914', text: '#FFFFFF' },
@@ -30,6 +30,7 @@ export const LibraryView: React.FC = () => {
     watchlistIds,
     watchedMap,
     episodeProgress,
+    linkedServices,
     markWatched,
     markEpisodeWatched,
     toggleWatchlist,
@@ -57,12 +58,7 @@ export const LibraryView: React.FC = () => {
         }
         if (activeFilter === 'series') return item.type === 'series';
         if (activeFilter === 'movie') return item.type === 'movie';
-        if (
-          activeFilter === 'Apple TV+' ||
-          activeFilter === 'Max' ||
-          activeFilter === 'Prime Video' ||
-          activeFilter === 'Netflix'
-        ) {
+        if (activeFilter !== 'all') {
           return item.service === activeFilter;
         }
         return true;
@@ -90,10 +86,7 @@ export const LibraryView: React.FC = () => {
     },
     { id: 'series', label: 'Series' },
     { id: 'movie', label: 'Movies' },
-    { id: 'Apple TV+', label: 'Apple TV+' },
-    { id: 'Max', label: 'Max' },
-    { id: 'Prime Video', label: 'Prime Video' },
-    { id: 'Netflix', label: 'Netflix' },
+    ...linkedServices.map((srv) => ({ id: srv as FilterChip, label: srv })),
   ];
 
   return (

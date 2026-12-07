@@ -8,6 +8,7 @@ import { ServiceOnboarding } from './components/ServiceOnboarding';
 import { MediaDetailModal } from './components/MediaDetailModal';
 import { HomeFeed } from './views/HomeFeed';
 import { LibraryView } from './views/LibraryView';
+import { FriendsView } from './views/FriendsView';
 import { SearchAgentView } from './views/SearchAgentView';
 
 const PopcornShell: React.FC = () => {
@@ -31,6 +32,7 @@ const PopcornShell: React.FC = () => {
       <main className="flex-1 min-w-0 px-gutter-sm lg:px-gutter-lg py-gutter-md max-w-[1160px]">
         {activeView === 'home' && <HomeFeed />}
         {activeView === 'library' && <LibraryView />}
+        {activeView === 'friends' && <FriendsView />}
         {activeView === 'agent' && <SearchAgentView />}
       </main>
 
@@ -81,7 +83,7 @@ const RootGate: React.FC = () => {
       ) : user ? (
         <PopcornProvider
           key={user.uid}
-          userId={user.uid}
+          user={user}
           isNewUser={isNewUser}
           onOnboardingComplete={clearNewUser}
         >

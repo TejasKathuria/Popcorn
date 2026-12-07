@@ -1,8 +1,10 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { User } from 'firebase/auth';
 import {
   AgentMessage,
   AppView,
   EpisodeProgress,
+  FriendProfile,
   MediaItem,
   PointsActivity,
   StreamingService,
@@ -10,7 +12,13 @@ import {
 } from '../types';
 import { MEDIA_CATALOG } from '../data/catalog';
 import { runPopcornAgent } from '../utils/agentEngine';
-import { searchImdbLive, findSimilarLive } from '../utils/imdbClient';
+import { findSimilarLive, searchImdbLive } from '../utils/imdbClient';
+import {
+  fetchFriendsProfiles,
+  loadUserDoc,
+  saveUserDoc,
+  searchPopcornUsers,
+} from '../utils/userFirestore';
 
 interface PersistedState {
   score: number;
@@ -21,6 +29,8 @@ interface PersistedState {
   watchedMap: Record<string, WatchedRecord>;
   episodeProgress: Record<string, EpisodeProgress>;
   pointsHistory: PointsActivity[];
+  dynamicCatalog: Record<string, MediaItem>;
+  friendUids: string[];
   darkMode: boolean;
   needsServiceOnboarding?: boolean;
 }
@@ -36,6 +46,8 @@ const FRESH_USER_STATE: PersistedState = {
   watchedMap: {},
   episodeProgress: {},
   pointsHistory: [],
+  dynamicCatalog: {},
+  friendUids: [],
   darkMode: false,
   needsServiceOnboarding: true,
 };
@@ -69,6 +81,12 @@ interface PopcornContextValue extends PersistedState {
   completeServiceOnboarding: (services: StreamingService[], genres: string[]) => void;
   toggleDarkMode: () => void;
   resetDemoData: () => void;
+  friends: FriendProfile[];
+  friendsLoading: boolean;
+  searchUsers: (query: string) => Promise<FriendProfile[]>;
+  addFriend: (friend: FriendProfile) => void;
+  removeFriend: (friendUid: string) => void;
+  refreshFriends: () => Promise<void>;
   levelInfo: {
     level: number;
     ptsToNext: number;
@@ -79,7 +97,7 @@ interface PopcornContextValue extends PersistedState {
 
 const PopcornContext = createContext<PopcornContextValue | null>(null);
 
-function computeLevelInfo(score: number) {
+export function computeLevelInfo(score: number) {
   const thresholds = [0, 300, 700, 1150, 1800, 2500, 3500];
   let level = 1;
   for (let i = 1; i < thresholds.length; i++) {
@@ -98,12 +116,14 @@ function computeLevelInfo(score: number) {
 }
 
 export const PopcornProvider: React.FC<{
-  userId: string;
+  user: User;
   isNewUser?: boolean;
   onOnboardingComplete?: () => void;
   children: React.ReactNode;
-}> = ({ userId, isNewUser = false, onOnboardingComplete, children }) => {
+}> = ({ user, isNewUser = false, onOnboardingComplete, children }) => {
+  const userId = user.uid;
   const storageKey = `${STORAGE_KEY}_${userId}`;
+
   const [state, setState] = useState<PersistedState>(() => {
     try {
       const raw = localStorage.getItem(storageKey);
@@ -119,9 +139,125 @@ export const PopcornProvider: React.FC<{
     };
   });
 
+  const [cloudLoaded, setCloudLoaded] = useState(false);
   const [activeView, setActiveView] = useState<AppView>('home');
   const [selectedMedia, setSelectedMediaState] = useState<MediaItem | null>(null);
   const [selectedMediaOrigin, setSelectedMediaOrigin] = useState<OriginRect | null>(null);
+  const [agentThread, setAgentThread] = useState<AgentMessage[]>(INITIAL_AGENT_THREAD);
+  const [agentLoading, setAgentLoading] = useState(false);
+  const [friends, setFriends] = useState<FriendProfile[]>([]);
+  const [friendsLoading, setFriendsLoading] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Load user's cloud profile from Firestore on sign-in
+  useEffect(() => {
+    let cancelled = false;
+    loadUserDoc(userId).then((cloudData) => {
+      if (cancelled) return;
+      if (cloudData) {
+        setState((prev) => ({
+          ...prev,
+          score: typeof cloudData.score === 'number' ? cloudData.score : prev.score,
+          streakWeeks:
+            typeof cloudData.streakWeeks === 'number'
+              ? cloudData.streakWeeks
+              : prev.streakWeeks,
+          linkedServices: Array.isArray(cloudData.linkedServices)
+            ? (cloudData.linkedServices as StreamingService[])
+            : prev.linkedServices,
+          favoriteGenres: Array.isArray(cloudData.favoriteGenres)
+            ? (cloudData.favoriteGenres as string[])
+            : prev.favoriteGenres,
+          watchlistIds: Array.isArray(cloudData.watchlistIds)
+            ? (cloudData.watchlistIds as string[])
+            : prev.watchlistIds,
+          watchedMap:
+            (cloudData.watchedMap as Record<string, WatchedRecord>) || prev.watchedMap,
+          episodeProgress:
+            (cloudData.episodeProgress as Record<string, EpisodeProgress>) ||
+            prev.episodeProgress,
+          pointsHistory: Array.isArray(cloudData.pointsHistory)
+            ? (cloudData.pointsHistory as PointsActivity[])
+            : prev.pointsHistory,
+          dynamicCatalog:
+            (cloudData.dynamicCatalog as Record<string, MediaItem>) ||
+            prev.dynamicCatalog,
+          friendUids: Array.isArray(cloudData.friendUids)
+            ? (cloudData.friendUids as string[])
+            : prev.friendUids,
+          needsServiceOnboarding:
+            typeof cloudData.needsServiceOnboarding === 'boolean'
+              ? cloudData.needsServiceOnboarding
+              : prev.needsServiceOnboarding,
+        }));
+      }
+      setCloudLoaded(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  // Persist to localStorage + Firestore whenever state changes
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(state));
+    } catch {
+      // ignore storage errors
+    }
+
+    if (!cloudLoaded) return;
+
+    const displayName =
+      user.displayName || user.email?.split('@')[0] || 'Popcorn Member';
+    saveUserDoc(userId, {
+      uid: userId,
+      displayName,
+      email: user.email || '',
+      photoURL: user.photoURL || null,
+      score: state.score,
+      streakWeeks: state.streakWeeks,
+      linkedServices: state.linkedServices,
+      favoriteGenres: state.favoriteGenres,
+      watchlistIds: state.watchlistIds,
+      watchedMap: state.watchedMap,
+      episodeProgress: state.episodeProgress,
+      pointsHistory: state.pointsHistory,
+      dynamicCatalog: state.dynamicCatalog,
+      friendUids: state.friendUids,
+      needsServiceOnboarding: Boolean(state.needsServiceOnboarding),
+      updatedAt: Date.now(),
+    });
+  }, [state, storageKey, cloudLoaded, userId, user.displayName, user.email, user.photoURL]);
+
+  // Sync dark mode class
+  useEffect(() => {
+    const root = document.documentElement;
+    if (state.darkMode) {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+  }, [state.darkMode]);
+
+  // Load friend profiles whenever friendUids changes
+  const refreshFriends = useCallback(async () => {
+    if (state.friendUids.length === 0) {
+      setFriends([]);
+      return;
+    }
+    setFriendsLoading(true);
+    try {
+      const list = await fetchFriendsProfiles(state.friendUids);
+      setFriends(list);
+    } finally {
+      setFriendsLoading(false);
+    }
+  }, [state.friendUids]);
+
+  useEffect(() => {
+    refreshFriends();
+  }, [refreshFriends]);
 
   const setSelectedMedia = (item: MediaItem | null, originEl?: HTMLElement | null) => {
     if (item && originEl) {
@@ -137,42 +273,37 @@ export const PopcornProvider: React.FC<{
     }
     setSelectedMediaState(item);
   };
-  const [dynamicCatalog, setDynamicCatalog] = useState<Record<string, MediaItem>>({});
-  const [agentThread, setAgentThread] = useState<AgentMessage[]>(INITIAL_AGENT_THREAD);
-  const [agentLoading, setAgentLoading] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const getMediaById = (id: string): MediaItem | undefined => {
-    return MEDIA_CATALOG.find((m) => m.id === id) || dynamicCatalog[id];
-  };
-
-  const registerDynamicMedia = (items: MediaItem[]) => {
-    if (items.length === 0) return;
-    setDynamicCatalog((prev) => {
-      const next = { ...prev };
-      for (const item of items) {
-        next[item.id] = item;
+  const getMediaById = useCallback(
+    (id: string): MediaItem | undefined => {
+      if (MEDIA_CATALOG.find((m) => m.id === id)) {
+        return MEDIA_CATALOG.find((m) => m.id === id);
       }
-      return next;
+      if (state.dynamicCatalog[id]) {
+        return state.dynamicCatalog[id];
+      }
+      for (const f of friends) {
+        if (f.dynamicCatalog?.[id]) return f.dynamicCatalog[id];
+      }
+      return undefined;
+    },
+    [state.dynamicCatalog, friends]
+  );
+
+  const registerDynamicMedia = useCallback((items: MediaItem[]) => {
+    if (items.length === 0) return;
+    setState((prev) => {
+      let changed = false;
+      const nextDynamic = { ...prev.dynamicCatalog };
+      for (const item of items) {
+        if (!nextDynamic[item.id]) {
+          nextDynamic[item.id] = item;
+          changed = true;
+        }
+      }
+      return changed ? { ...prev, dynamicCatalog: nextDynamic } : prev;
     });
-  };
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(state));
-    } catch {
-      // ignore storage errors
-    }
-  }, [state, storageKey]);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (state.darkMode) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-  }, [state.darkMode]);
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -192,10 +323,16 @@ export const PopcornProvider: React.FC<{
       if (prev.watchedMap[mediaId]) return prev;
       const pts = 50;
       const nextWatchlist = prev.watchlistIds.filter((id) => id !== mediaId);
+      const nextDynamic = prev.dynamicCatalog[mediaId]
+        ? prev.dynamicCatalog
+        : { ...prev.dynamicCatalog, [mediaId]: item };
+
       return {
         ...prev,
         score: prev.score + pts,
+        streakWeeks: Math.max(1, prev.streakWeeks),
         watchlistIds: nextWatchlist,
+        dynamicCatalog: nextDynamic,
         watchedMap: {
           ...prev.watchedMap,
           [mediaId]: {
@@ -254,6 +391,7 @@ export const PopcornProvider: React.FC<{
       return {
         ...prev,
         score: prev.score + pts,
+        streakWeeks: Math.max(1, prev.streakWeeks),
         watchlistIds: nextWatchlist,
         watchedMap: nextWatchedMap,
         episodeProgress: nextProgress,
@@ -278,6 +416,9 @@ export const PopcornProvider: React.FC<{
     const isRemoving = state.watchlistIds.includes(mediaId);
     setState((prev) => ({
       ...prev,
+      dynamicCatalog: prev.dynamicCatalog[mediaId]
+        ? prev.dynamicCatalog
+        : { ...prev.dynamicCatalog, [mediaId]: item },
       watchlistIds: isRemoving
         ? prev.watchlistIds.filter((id) => id !== mediaId)
         : [mediaId, ...prev.watchlistIds],
@@ -351,6 +492,33 @@ export const PopcornProvider: React.FC<{
     showToast('Reset your Popcorn library');
   };
 
+  const searchUsers = async (queryText: string): Promise<FriendProfile[]> => {
+    return searchPopcornUsers(queryText, userId);
+  };
+
+  const addFriend = (friend: FriendProfile) => {
+    setState((prev) => {
+      if (prev.friendUids.includes(friend.uid) || friend.uid === userId) return prev;
+      return {
+        ...prev,
+        friendUids: [...prev.friendUids, friend.uid],
+      };
+    });
+    setFriends((prev) =>
+      prev.some((f) => f.uid === friend.uid) ? prev : [...prev, friend]
+    );
+    showToast(`Added ${friend.displayName} as a friend`);
+  };
+
+  const removeFriend = (friendUid: string) => {
+    setState((prev) => ({
+      ...prev,
+      friendUids: prev.friendUids.filter((id) => id !== friendUid),
+    }));
+    setFriends((prev) => prev.filter((f) => f.uid !== friendUid));
+    showToast('Removed friend');
+  };
+
   const askAgent = async (query: string) => {
     const trimmed = query.trim();
     if (!trimmed) return;
@@ -368,7 +536,6 @@ export const PopcornProvider: React.FC<{
         (m) => q.includes(m.title.toLowerCase()) || (m.id === 'dune-part-two' && q.includes('dune'))
       );
 
-      // 1. Handle "similar to <X>" or "movies like <X>" for titles outside starter catalog
       const similarMatch = trimmed.match(
         /(?:similar to|movies? like|shows? like|series like|like)\s+(.+?)(?:[?!.]|$)/i
       );
@@ -466,6 +633,12 @@ export const PopcornProvider: React.FC<{
         completeServiceOnboarding,
         toggleDarkMode,
         resetDemoData,
+        friends,
+        friendsLoading,
+        searchUsers,
+        addFriend,
+        removeFriend,
+        refreshFriends,
         levelInfo,
         toastMessage,
       }}

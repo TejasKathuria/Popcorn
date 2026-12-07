@@ -70,4 +70,18 @@ export interface AgentMessage {
   resultIds?: string[];
 }
 
-export type AppView = 'home' | 'library' | 'agent';
+export type AppView = 'home' | 'library' | 'friends' | 'agent';
+
+export interface FriendProfile {
+  uid: string;
+  displayName: string;
+  email: string;
+  photoURL?: string | null;
+  score: number;
+  streakWeeks: number;
+  linkedServices: StreamingService[];
+  favoriteGenres: string[];
+  watchlistIds: string[];
+  watchedMap: Record<string, WatchedRecord>;
+  dynamicCatalog?: Record<string, MediaItem>;
+}

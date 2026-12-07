@@ -13,6 +13,7 @@ export const Sidebar: React.FC = () => {
     watchlistIds,
     watchedMap,
     linkedServices,
+    friends,
     darkMode,
     toggleDarkMode,
   } = usePopcorn();
@@ -36,6 +37,7 @@ export const Sidebar: React.FC = () => {
   }> = [
     { id: 'home', label: 'Home', icon: 'home' },
     { id: 'library', label: 'Library', icon: 'bookmarks', badge: totalLibraryCount },
+    { id: 'friends', label: 'Friends', icon: 'group', badge: friends.length },
     { id: 'agent', label: 'Search Agent', icon: 'smart_toy' },
   ];
 
