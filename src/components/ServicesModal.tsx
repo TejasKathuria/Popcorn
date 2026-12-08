@@ -171,51 +171,6 @@ export const ServicesModal: React.FC<ServicesModalProps> = ({ open, onClose }) =
           </div>
         </div>
 
-        {/* Username Setting */}
-        <form onSubmit={handleSaveUsername} className="flex flex-col gap-gutter-xs">
-          <span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Popcorn Username
-          </span>
-          <div className="flex items-center gap-gutter-xs">
-            <div className="flex-1 flex items-center gap-gutter-xs rounded-full bg-light-surface-container-low/80 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/60 focus-within:border-light-primary dark:focus-within:border-dark-primary px-gutter-md py-gutter-xs">
-              <span className="font-mono text-body-md text-light-primary dark:text-dark-primary select-none">
-                @
-              </span>
-              <input
-                type="text"
-                value={usernameInput}
-                onChange={(e) => {
-                  setUsernameInput(
-                    e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '')
-                  );
-                  setUsernameFeedback(null);
-                }}
-                placeholder="your_username"
-                maxLength={20}
-                className="flex-1 bg-transparent border-0 outline-none focus:ring-0 font-mono text-body-sm text-light-on-surface dark:text-dark-on-surface"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={savingUsername || usernameInput.length < 3}
-              className="px-gutter-md py-gutter-xs rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change disabled:opacity-50"
-            >
-              {savingUsername ? 'Saving...' : 'Save'}
-            </button>
-          </div>
-          {usernameFeedback && (
-            <span
-              className={`font-body text-body-sm ${
-                usernameFeedback.type === 'error'
-                  ? 'text-light-error dark:text-dark-error'
-                  : 'text-light-primary dark:text-dark-primary'
-              }`}
-            >
-              {usernameFeedback.text}
-            </span>
-          )}
-        </form>
-
         <div className="flex flex-col gap-gutter-sm">
           <span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
             Favorite Genres ({favoriteGenres.length} selected)
