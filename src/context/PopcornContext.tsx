@@ -5,6 +5,7 @@ import {
   AppView,
   EpisodeProgress,
   FriendProfile,
+  FriendRequest,
   MediaItem,
   PointsActivity,
   StreamingService,
@@ -14,10 +15,14 @@ import { MEDIA_CATALOG } from '../data/catalog';
 import { runPopcornAgent } from '../utils/agentEngine';
 import { findSimilarLive, searchImdbLive } from '../utils/imdbClient';
 import {
+  claimUsername,
   fetchFriendsProfiles,
+  fetchUserFriendRequests,
   loadUserDoc,
+  respondFriendRequestDoc,
   saveUserDoc,
   searchPopcornUsers,
+  sendFriendRequestDoc,
 } from '../utils/userFirestore';
 
 interface PersistedState {
@@ -89,8 +94,12 @@ interface PopcornContextValue extends PersistedState {
   resetDemoData: () => void;
   friends: FriendProfile[];
   friendsLoading: boolean;
+  incomingRequests: FriendRequest[];
+  sentRequests: FriendRequest[];
   searchUsers: (query: string) => Promise<FriendProfile[]>;
-  addFriend: (friend: FriendProfile) => void;
+  sendFriendRequest: (friend: FriendProfile) => Promise<void>;
+  acceptFriendRequest: (req: FriendRequest) => Promise<void>;
+  declineFriendRequest: (req: FriendRequest) => Promise<void>;
   removeFriend: (friendUid: string) => void;
   refreshFriends: () => Promise<void>;
   levelInfo: {
@@ -152,6 +161,8 @@ export const PopcornProvider: React.FC<{
   const [agentThread, setAgentThread] = useState<AgentMessage[]>(INITIAL_AGENT_THREAD);
   const [agentLoading, setAgentLoading] = useState(false);
   const [friends, setFriends] = useState<FriendProfile[]>([]);
+  const [incomingRequests, setIncomingRequests] = useState<FriendRequest[]>([]);
+  const [sentRequests, setSentRequests] = useState<FriendRequest[]>([]);
   const [friendsLoading, setFriendsLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -249,20 +260,27 @@ export const PopcornProvider: React.FC<{
     }
   }, [state.darkMode]);
 
-  // Load friend profiles whenever friendUids changes
+  // Load friend requests & profiles
   const refreshFriends = useCallback(async () => {
-    if (state.friendUids.length === 0) {
-      setFriends([]);
-      return;
-    }
     setFriendsLoading(true);
     try {
-      const list = await fetchFriendsProfiles(state.friendUids);
+      const { incoming, sent, acceptedFriendUids } = await fetchUserFriendRequests(userId);
+      setIncomingRequests(incoming);
+      setSentRequests(sent);
+
+      const allFriendUids = Array.from(
+        new Set([...state.friendUids, ...acceptedFriendUids])
+      );
+      if (allFriendUids.length === 0) {
+        setFriends([]);
+        return;
+      }
+      const list = await fetchFriendsProfiles(allFriendUids);
       setFriends(list);
     } finally {
       setFriendsLoading(false);
     }
-  }, [state.friendUids]);
+  }, [state.friendUids, userId]);
 
   useEffect(() => {
     refreshFriends();
@@ -484,6 +502,7 @@ export const PopcornProvider: React.FC<{
     username: string
   ) => {
     const cleanUsername = username.trim().toLowerCase().replace(/^@/, '');
+    claimUsername(cleanUsername, userId);
     setState((prev) => ({
       ...prev,
       username: cleanUsername,
@@ -509,18 +528,52 @@ export const PopcornProvider: React.FC<{
     return searchPopcornUsers(queryText, userId);
   };
 
-  const addFriend = (friend: FriendProfile) => {
-    setState((prev) => {
-      if (prev.friendUids.includes(friend.uid) || friend.uid === userId) return prev;
-      return {
-        ...prev,
-        friendUids: [...prev.friendUids, friend.uid],
-      };
+  const sendFriendRequest = async (target: FriendProfile) => {
+    if (target.uid === userId) return;
+    const displayName =
+      user.displayName || user.email?.split('@')[0] || 'Popcorn Member';
+    const created = await sendFriendRequestDoc({
+      fromUid: userId,
+      fromUsername: state.username,
+      fromDisplayName: displayName,
+      fromPhotoURL: user.photoURL || null,
+      to: target,
     });
-    setFriends((prev) =>
-      prev.some((f) => f.uid === friend.uid) ? prev : [...prev, friend]
-    );
-    showToast(`Added ${friend.displayName} as a friend`);
+    if (created) {
+      setSentRequests((prev) =>
+        prev.some((r) => r.id === created.id) ? prev : [created, ...prev]
+      );
+      showToast(
+        `Friend request sent to ${target.username ? `@${target.username}` : target.displayName}`
+      );
+    } else {
+      showToast('Could not send request. Check Firestore rules.');
+    }
+  };
+
+  const acceptFriendRequest = async (req: FriendRequest) => {
+    const ok = await respondFriendRequestDoc(req.id, 'accepted');
+    if (ok) {
+      setIncomingRequests((prev) => prev.filter((r) => r.id !== req.id));
+      setState((prev) => ({
+        ...prev,
+        friendUids: prev.friendUids.includes(req.fromUid)
+          ? prev.friendUids
+          : [...prev.friendUids, req.fromUid],
+      }));
+      await refreshFriends();
+      showToast(
+        `Accepted ${req.fromUsername ? `@${req.fromUsername}` : req.fromDisplayName}!`
+      );
+    }
+  };
+
+  const declineFriendRequest = async (req: FriendRequest) => {
+    const ok = await respondFriendRequestDoc(req.id, 'declined');
+    if (ok) {
+      setIncomingRequests((prev) => prev.filter((r) => r.id !== req.id));
+      showToast('Declined friend request');
+    }
   };
 
   const removeFriend = (friendUid: string) => {
@@ -648,8 +701,12 @@ export const PopcornProvider: React.FC<{
         resetDemoData,
         friends,
         friendsLoading,
+        incomingRequests,
+        sentRequests,
         searchUsers,
-        addFriend,
+        sendFriendRequest,
+        acceptFriendRequest,
+        declineFriendRequest,
         removeFriend,
         refreshFriends,
         levelInfo,

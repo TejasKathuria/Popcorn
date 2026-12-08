@@ -86,3 +86,17 @@ export interface FriendProfile {
   watchedMap: Record<string, WatchedRecord>;
   dynamicCatalog?: Record<string, MediaItem>;
 }
+
+export interface FriendRequest {
+  id: string;
+  fromUid: string;
+  fromUsername?: string;
+  fromDisplayName: string;
+  fromPhotoURL?: string | null;
+  toUid: string;
+  toUsername?: string;
+  toDisplayName: string;
+  toPhotoURL?: string | null;
+  status: 'pending' | 'accepted' | 'declined';
+  createdAt: number;
+}

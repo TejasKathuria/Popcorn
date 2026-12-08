@@ -12,9 +12,12 @@ export const FriendsView: React.FC = () => {
     username,
     friends,
     friendsLoading,
-    friendUids,
+    incomingRequests,
+    sentRequests,
     searchUsers,
-    addFriend,
+    sendFriendRequest,
+    acceptFriendRequest,
+    declineFriendRequest,
     removeFriend,
     refreshFriends,
     setSelectedMedia,
@@ -443,7 +446,8 @@ export const FriendsView: React.FC = () => {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
                 {searchResults.map((person) => {
-                  const alreadyFriend = friendUids.includes(person.uid);
+                  const alreadyFriend = friends.some((f) => f.uid === person.uid);
+                  const isPending = sentRequests.some((r) => r.toUid === person.uid);
                   return (
                     <div
                       key={person.uid}
@@ -466,15 +470,19 @@ export const FriendsView: React.FC = () => {
 
                       <button
                         type="button"
-                        disabled={alreadyFriend}
-                        onClick={() => addFriend(person)}
+                        disabled={alreadyFriend || isPending}
+                        onClick={() => sendFriendRequest(person)}
                         className={`px-gutter-md py-gutter-xs rounded-full font-label text-label-md shrink-0 ${
-                          alreadyFriend
+                          alreadyFriend || isPending
                             ? 'bg-light-surface-variant dark:bg-dark-surface-variant text-light-on-surface-variant'
                             : 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container'
                         }`}
                       >
-                        {alreadyFriend ? 'Added ✓' : '+ Add Friend'}
+                        {alreadyFriend
+                          ? 'Friends ✓'
+                          : isPending
+                            ? 'Request Sent'
+                            : 'Send Request'}
                       </button>
                     </div>
                   );
@@ -484,6 +492,65 @@ export const FriendsView: React.FC = () => {
           </div>
         )}
       </section>
+
+      {/* Incoming Friend Requests */}
+      {incomingRequests.length > 0 && (
+        <section className="rounded-xl bg-light-surface-container-lowest/80 dark:bg-dark-surface-container-low/80 backdrop-blur-xl border border-light-secondary/40 dark:border-dark-secondary/40 p-gutter-lg flex flex-col gap-gutter-md animate-surface-enter">
+          <div className="flex items-center justify-between">
+            <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+              Friend Requests ({incomingRequests.length})
+            </h2>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+            {incomingRequests.map((req) => (
+              <div
+                key={req.id}
+                className="rounded-lg bg-light-surface-container-low/80 dark:bg-dark-surface-container/80 border border-light-outline-variant/50 dark:border-dark-outline-variant/50 p-gutter-md flex items-center justify-between gap-gutter-md"
+              >
+                <div className="flex items-center gap-gutter-md min-w-0">
+                  {req.fromPhotoURL ? (
+                    <img
+                      src={req.fromPhotoURL}
+                      alt={req.fromDisplayName}
+                      referrerPolicy="no-referrer"
+                      className="w-10 h-10 rounded-full object-cover shrink-0"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant flex items-center justify-center font-label text-label-md text-light-primary dark:text-dark-primary shrink-0">
+                      {req.fromDisplayName[0]?.toUpperCase() || 'P'}
+                    </div>
+                  )}
+                  <div className="flex flex-col min-w-0">
+                    <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
+                      {req.fromDisplayName}
+                    </span>
+                    <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                      {req.fromUsername ? `@${req.fromUsername}` : 'Wants to be friends'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-gutter-xs shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => acceptFriendRequest(req)}
+                    className="px-gutter-md py-gutter-xs rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container font-label text-label-md"
+                  >
+                    Accept
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => declineFriendRequest(req)}
+                    className="px-gutter-md py-gutter-xs rounded-full border border-light-outline-variant/60 dark:border-dark-outline-variant/60 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-light-error hover:text-light-error font-label text-label-md"
+                  >
+                    Decline
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Friends List */}
       <section className="flex flex-col gap-gutter-md">
