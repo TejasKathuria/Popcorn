@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ALL_GENRES, ALL_SERVICES } from '../data/catalog';
 import { usePopcorn } from '../context/PopcornContext';
 import { useAuth } from '../context/AuthContext';
@@ -11,17 +11,52 @@ interface ServicesModalProps {
 
 export const ServicesModal: React.FC<ServicesModalProps> = ({ open, onClose }) => {
   const {
+    username,
     linkedServices,
     favoriteGenres,
     toggleService,
     toggleGenre,
+    updateUsername,
     darkMode,
     toggleDarkMode,
     resetDemoData,
   } = usePopcorn();
   const { user, signOut } = useAuth();
 
+  const [usernameInput, setUsernameInput] = useState(username || '');
+  const [savingUsername, setSavingUsername] = useState(false);
+  const [usernameFeedback, setUsernameFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setUsernameInput(username || '');
+      setUsernameFeedback(null);
+    }
+  }, [open, username]);
+
   if (!open) return null;
+
+  const handleSaveUsername = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingUsername(true);
+    setUsernameFeedback(null);
+    try {
+      const res = await updateUsername(usernameInput);
+      if (res.ok) {
+        setUsernameFeedback({ type: 'success', text: 'Username saved!' });
+      } else {
+        setUsernameFeedback({
+          type: 'error',
+          text: res.error || 'Could not update username.',
+        });
+      }
+    } finally {
+      setSavingUsername(false);
+    }
+  };
 
   return (
     <div
@@ -32,7 +67,7 @@ export const ServicesModal: React.FC<ServicesModalProps> = ({ open, onClose }) =
       aria-labelledby="services-modal-title"
     >
       <div
-        className="w-full max-w-md rounded-xl bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low/95 backdrop-blur-xl border border-light-outline-variant/60 dark:border-dark-outline-variant/60 shadow-2xl p-gutter-xl flex flex-col gap-gutter-lg"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low/95 backdrop-blur-xl border border-light-outline-variant/60 dark:border-dark-outline-variant/60 shadow-2xl p-gutter-xl flex flex-col gap-gutter-lg"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-gutter-md">
@@ -58,6 +93,51 @@ export const ServicesModal: React.FC<ServicesModalProps> = ({ open, onClose }) =
             </span>
           </button>
         </div>
+
+        {/* Username Setting */}
+        <form onSubmit={handleSaveUsername} className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Popcorn Username
+          </span>
+          <div className="flex items-center gap-gutter-xs">
+            <div className="flex-1 flex items-center gap-gutter-xs rounded-full bg-light-surface-container-low/80 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/60 focus-within:border-light-primary dark:focus-within:border-dark-primary px-gutter-md py-gutter-xs">
+              <span className="font-mono text-body-md text-light-primary dark:text-dark-primary select-none">
+                @
+              </span>
+              <input
+                type="text"
+                value={usernameInput}
+                onChange={(e) => {
+                  setUsernameInput(
+                    e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '')
+                  );
+                  setUsernameFeedback(null);
+                }}
+                placeholder="your_username"
+                maxLength={20}
+                className="flex-1 bg-transparent border-0 outline-none focus:ring-0 font-mono text-body-sm text-light-on-surface dark:text-dark-on-surface"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={savingUsername || usernameInput.length < 3}
+              className="px-gutter-md py-gutter-xs rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change disabled:opacity-50"
+            >
+              {savingUsername ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+          {usernameFeedback && (
+            <span
+              className={`font-body text-body-sm ${
+                usernameFeedback.type === 'error'
+                  ? 'text-light-error dark:text-dark-error'
+                  : 'text-light-primary dark:text-dark-primary'
+              }`}
+            >
+              {usernameFeedback.text}
+            </span>
+          )}
+        </form>
 
         <div className="flex flex-col gap-gutter-sm">
           <span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -90,6 +170,51 @@ export const ServicesModal: React.FC<ServicesModalProps> = ({ open, onClose }) =
             })}
           </div>
         </div>
+
+        {/* Username Setting */}
+        <form onSubmit={handleSaveUsername} className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Popcorn Username
+          </span>
+          <div className="flex items-center gap-gutter-xs">
+            <div className="flex-1 flex items-center gap-gutter-xs rounded-full bg-light-surface-container-low/80 dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/60 focus-within:border-light-primary dark:focus-within:border-dark-primary px-gutter-md py-gutter-xs">
+              <span className="font-mono text-body-md text-light-primary dark:text-dark-primary select-none">
+                @
+              </span>
+              <input
+                type="text"
+                value={usernameInput}
+                onChange={(e) => {
+                  setUsernameInput(
+                    e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '')
+                  );
+                  setUsernameFeedback(null);
+                }}
+                placeholder="your_username"
+                maxLength={20}
+                className="flex-1 bg-transparent border-0 outline-none focus:ring-0 font-mono text-body-sm text-light-on-surface dark:text-dark-on-surface"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={savingUsername || usernameInput.length < 3}
+              className="px-gutter-md py-gutter-xs rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container font-label text-label-md transition-colors duration-state-change disabled:opacity-50"
+            >
+              {savingUsername ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+          {usernameFeedback && (
+            <span
+              className={`font-body text-body-sm ${
+                usernameFeedback.type === 'error'
+                  ? 'text-light-error dark:text-dark-error'
+                  : 'text-light-primary dark:text-dark-primary'
+              }`}
+            >
+              {usernameFeedback.text}
+            </span>
+          )}
+        </form>
 
         <div className="flex flex-col gap-gutter-sm">
           <span className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">

@@ -18,6 +18,7 @@ import {
   claimUsername,
   fetchFriendsProfiles,
   fetchUserFriendRequests,
+  isUsernameAvailable,
   loadUserDoc,
   respondFriendRequestDoc,
   saveUserDoc,
@@ -85,6 +86,7 @@ interface PopcornContextValue extends PersistedState {
   rateWatched: (mediaId: string, rating: number) => void;
   toggleService: (service: StreamingService) => void;
   toggleGenre: (genre: string) => void;
+  updateUsername: (newUsername: string) => Promise<{ ok: boolean; error?: string }>;
   completeServiceOnboarding: (
     services: StreamingService[],
     genres: string[],
@@ -496,6 +498,35 @@ export const PopcornProvider: React.FC<{
     });
   };
 
+  const updateUsername = async (
+    newUsername: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const clean = newUsername.trim().toLowerCase().replace(/^@/, '');
+    if (!/^[a-z0-9_]{3,20}$/.test(clean)) {
+      return {
+        ok: false,
+        error: 'Username must be 3–20 letters, numbers, or underscores.',
+      };
+    }
+    if (clean === state.username) {
+      return { ok: true };
+    }
+    const available = await isUsernameAvailable(clean, userId);
+    if (!available) {
+      return {
+        ok: false,
+        error: `@${clean} is already taken. Try another username.`,
+      };
+    }
+    await claimUsername(clean, userId);
+    setState((prev) => ({
+      ...prev,
+      username: clean,
+    }));
+    showToast(`Username updated to @${clean}`);
+    return { ok: true };
+  };
+
   const completeServiceOnboarding = (
     services: StreamingService[],
     genres: string[],
@@ -696,6 +727,7 @@ export const PopcornProvider: React.FC<{
         rateWatched,
         toggleService,
         toggleGenre,
+        updateUsername,
         completeServiceOnboarding,
         toggleDarkMode,
         resetDemoData,
